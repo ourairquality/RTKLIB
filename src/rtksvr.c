@@ -500,6 +500,95 @@ static void decodefile(rtksvr_t *svr, int index)
     }
     free(nav);
 }
+
+static void read_infiles(rtksvr_t *svr) {
+  if (svr->ninfiles == 0) return;
+
+  nav_t *nav = (nav_t *)calloc(1, sizeof(nav_t));
+  if (nav == NULL) {
+    trace(1, "read_infiles: nav alloc failed\n");
+    return;
+  }
+
+  char *efiles[MAXEXFILE];
+  for (unsigned i = 0; i < MAXEXFILE; i++) {
+    efiles[i] = (char *)malloc(1024);
+    if (efiles[i] == NULL) {
+      for (unsigned j = 0; j < i; j++) free(efiles[j]);
+      free(nav);
+      return;
+    }
+  }
+
+  rtksvrlock(svr);
+  unsigned ninfiles = svr->ninfiles;
+  char infiles[MAXINFILES][MAXSTRPATH];
+  memcpy(infiles, svr->infiles, sizeof(infiles));
+  rtksvrunlock(svr);
+
+  for (unsigned i = 0; i < ninfiles; i++) {
+    char path[1024];
+    reppath(infiles[i], path, timeget(), "", "");
+
+    // Expand wild card in file path.
+    unsigned n = expath(path, efiles, MAXEXFILE);
+
+    for (unsigned j = 0; j < n; j++) {
+      char *ext = strrchr(efiles[j], '.');
+      if (ext == NULL) {
+        tracet(1, "unrecognised input file extension: %s\n", efiles[j]);
+        continue;
+      }
+
+      if (!strcmp(ext, ".sp3") || !strcmp(ext, ".SP3")) {
+        // Read SP3 precise ephemeris data.
+        readsp3(efiles[j], nav, 0);
+        continue;
+      }
+
+      if (!strcmp(ext, ".clk") || !strcmp(ext, ".CLK")) {
+        if (readrnxc(efiles[j], nav) <= 0)
+          tracet(1, "rinex clock file read error: %s\n", efiles[j]);
+        continue;
+      }
+
+      if (!strcmp(ext, ".erp") || !strcmp(ext, ".ERP")) {
+        // Read erp data.
+        if (readerp(efiles[j], &nav->erp) == 0)
+          tracet(1, "ERP file read error: %s\n", efiles[j]);
+        continue;
+      }
+    }
+  }
+
+  for (unsigned j = 0; j < MAXEXFILE; j++) free(efiles[j]);
+
+  rtksvrlock(svr);
+  if (nav->ne > 0) {
+    // Update precise ephemeris.
+    if (svr->nav.peph) free(svr->nav.peph);
+    svr->nav.ne = nav->ne;
+    svr->nav.nemax = nav->nemax;
+    svr->nav.peph = nav->peph;
+  }
+  if (nav->nc > 0) {
+    // Update precise clock.
+    if (svr->nav.pclk) free(svr->nav.pclk);
+    svr->nav.nc = nav->nc;
+    svr->nav.ncmax = nav->ncmax;
+    svr->nav.pclk = nav->pclk;
+  }
+  if (nav->erp.n > 0) {
+    // Update ERP data.
+    free(svr->nav.erp.data);
+    svr->nav.erp = nav->erp;
+  }
+  svr->ninfiles = 0;
+  rtksvrunlock(svr);
+
+  free(nav);
+}
+
 /* carrier-phase bias (fcb) correction ---------------------------------------*/
 static void corr_phase_bias(obsd_t *obs, int n, const nav_t *nav)
 {
@@ -650,6 +739,7 @@ static void *rtksvrthread(void *arg)
     unsigned base_ave_obs = 0; 
     for (unsigned cycle=0;svr->state;cycle++) {
         uint32_t tick=tickget();
+        read_infiles(svr);
         for (unsigned i=0;i<RTKSVRNIN;i++) {
             /* read receiver raw/rtcm data from input stream */
             size_t nb = svr->nb[i], avail = svr->buffsize - nb;
@@ -983,6 +1073,8 @@ int rtksvrinit(rtksvr_t *svr)
     svr->pcvsr.pcv = NULL;
     svr->pcvsr.n = svr->pcvsr.nmax = 0;
     svr->name[0][0] = svr->name[1][0] = '\0';
+    for (unsigned i = 0; i < MAXINFILES; i++) svr->infiles[i][0] = '\0';
+    svr->ninfiles = 0;
     rtklib_initlock(&svr->lock);
     
     return 1;
@@ -999,6 +1091,7 @@ void rtksvrfree(rtksvr_t *svr)
     free(svr->nav.seph);
     free(svr->nav.peph);
     free(svr->nav.pclk);
+    free(svr->nav.erp.data);
     for (unsigned i = 0; i < RTKSVRNIN; i++) {
       for (unsigned j = 0; j < MAXOBSBUF; j++) free(svr->obs[i][j].data);
     }
@@ -1177,6 +1270,9 @@ int rtksvrstart(rtksvr_t *svr, unsigned cycle, unsigned tolerance, int buffsize,
     strsync(svr->stream,svr->stream+1);
     strsync(svr->stream,svr->stream+2);
     
+    // Load initial SP3, CLK and ERP files.
+    read_infiles(svr);
+
     /* write start commands to input streams */
     for (i=0;i<RTKSVRNIN;i++) {
         if (!cmds[i]) continue;
