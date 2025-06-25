@@ -130,7 +130,7 @@ static void raw2rtcm(rtcm_t *out, const raw_t *raw, int ret) {
       out->time = raw->obs.data[i].time;
       out->obs.data[i] = raw->obs.data[i];
 
-      int prn, sys = satsys(raw->obs.data[i].sat, &prn);
+      int prn, sys = satsyst(raw->obs.data[i].sat, raw->obs.data[i].time, &prn);
       if (sys == SYS_GLO && raw->nav.glo_fcn[prn - 1]) {
         out->nav.glo_fcn[prn - 1] = raw->nav.glo_fcn[prn - 1];
       }
@@ -143,8 +143,8 @@ static void raw2rtcm(rtcm_t *out, const raw_t *raw, int ret) {
       out->nav.geph[prn - 1] = raw->nav.geph[prn - 1];
       out->ephsat = sat;
       out->ephset = set;
-    } else if (sys == SYS_GPS || sys == SYS_GAL || sys == SYS_QZS || sys == SYS_CMP ||
-               sys == SYS_IRN) {
+    } else if (sys == SYS_GPS || sys == SYS_GAL || sys == SYS_QZS || sys == SYS_BDS2 ||
+               sys == SYS_BDS3 || sys == SYS_IRN) {
       out->nav.eph[sat - 1 + MAXSAT * set] = raw->nav.eph[sat - 1 + MAXSAT * set];
       out->ephsat = sat;
       out->ephset = set;
@@ -176,7 +176,7 @@ static void rtcm2rtcm(rtcm_t *out, const rtcm_t *rtcm, int ret, int stasel) {
     for (int i = 0; i < rtcm->obs.n; i++) {
       out->obs.data[i] = rtcm->obs.data[i];
 
-      int prn, sys = satsys(rtcm->obs.data[i].sat, &prn);
+      int prn, sys = satsyst(rtcm->obs.data[i].sat, rtcm->obs.data[i].time, &prn);
       if (sys == SYS_GLO && rtcm->nav.glo_fcn[prn - 1]) {
         out->nav.glo_fcn[prn - 1] = rtcm->nav.glo_fcn[prn - 1];
       }
@@ -190,8 +190,8 @@ static void rtcm2rtcm(rtcm_t *out, const rtcm_t *rtcm, int ret, int stasel) {
       out->nav.geph[prn - 1] = rtcm->nav.geph[prn - 1];
       out->ephsat = sat;
       out->ephset = set;
-    } else if (sys == SYS_GPS || sys == SYS_GAL || sys == SYS_QZS || sys == SYS_CMP ||
-               sys == SYS_IRN) {
+    } else if (sys == SYS_GPS || sys == SYS_GAL || sys == SYS_QZS || sys == SYS_BDS2 ||
+               sys == SYS_BDS3 || sys == SYS_IRN) {
       out->nav.eph[sat - 1 + MAXSAT * set] = rtcm->nav.eph[sat - 1 + MAXSAT * set];
       out->ephsat = sat;
       out->ephset = set;
@@ -214,7 +214,7 @@ static void write_rtcm3_msm(stream_t *str, rtcm_t *out, int msg, int sync) {
   else if (1111 <= msg && msg <= 1117)
     sys = SYS_QZS;
   else if (1121 <= msg && msg <= 1127)
-    sys = SYS_CMP;
+    sys = SYS_BDS;
   else if (1131 <= msg && msg <= 1137)
     sys = SYS_IRN;
   else
@@ -250,7 +250,7 @@ static void write_rtcm3_msm(stream_t *str, rtcm_t *out, int msg, int sync) {
   for (int i = 0, j = 0; i < nmsg; i++) {
     int n;
     for (n = 0; n < ns && j < nobs && j < MAXOBS; j++) {
-      if ((satsys(data[j].sat, NULL) & sys) == 0) continue;
+      if ((satsyst(data[j].sat, data[j].time, NULL) & sys) == 0) continue;
       out->obs.data[n++] = data[j];
     }
     out->obs.n = n;
@@ -345,10 +345,10 @@ static int nextsat(const nav_t *nav, int sat, int msg) {
       break;
     case 63:
     case 1042:
-      sys = SYS_CMP;
+      sys = SYS_BDS;
       set = 0;
-      p1 = MINPRNCMP;
-      p2 = MAXPRNCMP;
+      p1 = MINPRNBDS;
+      p2 = MAXPRNBDS;
       break;
     case 1041:
       sys = SYS_IRN;

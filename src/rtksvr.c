@@ -160,18 +160,18 @@ static void update_glofcn(rtksvr_t *svr)
 static void update_obs(rtksvr_t *svr, uint32_t tick, obs_t *obs, int index, unsigned *fobs)
 {
     unsigned iobs = fobs[index];
-    if (iobs < MAXOBSBUF) {
-      int n = 0;
-      for (int i = 0; i < obs->n; i++) {
-        int sat = obs->data[i].sat;
-        int sys = satsys(sat, NULL);
-        if (svr->rtk.opt.exsats[sat-1] == 1 || (sys & svr->rtk.opt.navsys) == 0) {
+    if (iobs<MAXOBSBUF) {
+      int n=0;
+      for (int i=0;i<obs->n;i++) {
+        int sat=obs->data[i].sat;
+        int sys = satsyst(sat, obs->data[i].time, NULL);
+        if (svr->rtk.opt.exsats[sat-1]==1||!(sys&svr->rtk.opt.navsys)) {
           continue;
         }
-        svr->obs[index][iobs].data[n] = obs->data[i];
-        svr->obs[index][iobs].data[n++].rcv = index + 1;
+        svr->obs[index][iobs].data[n]=obs->data[i];
+        svr->obs[index][iobs].data[n++].rcv=index+1;
       }
-      svr->obs[index][iobs].n = n;
+      svr->obs[index][iobs].n=n;
       svr->obstick[index][iobs] = tick;
       sortobs(&svr->obs[index][iobs]);
       fobs[index]++;
@@ -1189,6 +1189,7 @@ int rtksvrstart(rtksvr_t *svr, unsigned cycle, unsigned tolerance, int buffsize,
         sprintf(errmsg,"server already started");
         return 0;
     }
+    init_code2idx(prcopt->sigdef);
     strinitcom();
     svr->cycle=cycle>1?cycle:1;
     svr->tolerance=tolerance;
@@ -1283,7 +1284,7 @@ int rtksvrstart(rtksvr_t *svr, unsigned cycle, unsigned tolerance, int buffsize,
     /* sync input streams */
     strsync(svr->stream,svr->stream+1);
     strsync(svr->stream,svr->stream+2);
-    
+
     // Load initial SP3, CLK and ERP files.
     read_infiles(svr);
 
