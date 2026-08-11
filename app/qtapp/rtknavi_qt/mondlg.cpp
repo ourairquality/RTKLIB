@@ -7,6 +7,7 @@
 #include <QComboBox>
 #include <QPushButton>
 #include <QDialogButtonBox>
+#include <QFontDatabase>
 
 #include "rtklib.h"
 #include "mondlg.h"
@@ -29,6 +30,10 @@ MonitorDialog::MonitorDialog(QWidget *parent, rtksvr_t *server, stream_t* stream
     : QDialog(parent), rtksvr(server), monistr(stream), ui(new Ui::MonitorDialog)
 {
     ui->setupUi(this);
+
+    QFont fixedFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    fixedFont.setPointSize(fixedFont.pointSize() * 0.90);
+    ui->tWConsole->setFont(fixedFont);
 
     fontScale = QFontMetrics(ui->tWConsole->font()).height() * 4;
 
@@ -941,13 +946,17 @@ void MonitorDialog::showSat()
         double az_rover = ssat->azel[0][0] * R2D;
         double el_rover = ssat->azel[0][1] * R2D;
         if (az_rover < 0.0) az_rover += 360.0;
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(az_rover, 'f', 1));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(el_rover, 'f', 1));
         if (rel) {
           double az_base = ssat->azel[1][0] * R2D;
           double el_base = ssat->azel[1][1] * R2D;
           if (az_base < 0.0) az_base += 360.0;
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
           ui->tWConsole->item(n, j++)->setText(QString::number(az_base, 'f', 1));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
           ui->tWConsole->item(n, j++)->setText(QString::number(el_base, 'f', 1));
         }
         for (k = 0; k < nfreq; k++)
@@ -956,25 +965,42 @@ void MonitorDialog::showSat()
             fix = ssat->fix[k];
             ui->tWConsole->item(n, j++)->setText(fix == 1 ? tr("FLOAT") : (fix == 2 ? tr("FIX") : (fix == 3 ? tr("HOLD") : tr("-"))));
 		}
-        for (k = 0; k < nfreq; k++)
+        for (k = 0; k < nfreq; k++) {
+            ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, j++)->setText(QString::number(ssat->resp[k], 'f', 3));
-        for (k = 0; k < nfreq; k++)
+        }
+        for (k = 0; k < nfreq; k++) {
+            ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, j++)->setText(QString::number(ssat->resc[k], 'f', 4));
-        for (k = 0; k < nfreq; k++)
+        }
+        for (k = 0; k < nfreq; k++) {
+            ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, j++)->setText(QString::number(ssat->slipc[k]));
-        for (k = 0; k < nfreq; k++)
+        }
+        for (k = 0; k < nfreq; k++) {
+            ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, j++)->setText(QString::number(ssat->lock[k]));
-        for (k = 0; k < nfreq; k++)
+        }
+        for (k = 0; k < nfreq; k++) {
+            ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, j++)->setText(QString::number(ssat->outc[k]));
-        for (k = 0; k < nfreq; k++)
+        }
+        for (k = 0; k < nfreq; k++) {
+            ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, j++)->setText(QString::number(ssat->rejc[k]));
+        }
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(ssat->gf[0], 'f', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(ssat->phw, 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(cbias[i][0], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(cbias[i][1], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(0, 'f', 2));
-		n++;
-	}
+        n++;
+    }
     free(rtk);
 }
 //---------------------------------------------------------------------------
@@ -1048,13 +1074,17 @@ void MonitorDialog::showEstimates()
         int j = 0;
         if (ui->cBSelectSatellites->currentIndex() == 1 && x[i] == 0.0) continue;
         ui->tWConsole->item(n, j++)->setText(tr("X_%1").arg(i + 1));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(x[i] == 0.0 ? s0 : QString::number(x[i], 'f', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(P[i + i * nx] == 0.0 ? s0 : QString::number(SQRT(P[i + i * nx]), 'f', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText((i >= na || qFuzzyCompare(xa[i], 0)) ? s0 : QString::number(xa[i], 'f', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText((i >= na || Pa[i + i * na] == 0.0) ? s0 : QString::number(SQRT(Pa[i + i * na]), 'f', 3));
-		n++;
-	}
-	free(x); free(P); free(xa); free(Pa);
+        n++;
+    }
+    free(x); free(P); free(xa); free(Pa);
 }
 //---------------------------------------------------------------------------
 void MonitorDialog::setCovariance()
@@ -1125,6 +1155,7 @@ void MonitorDialog::showCovariance()
         for (j = 0, m = 0; j < nx; j++) {
             if (ui->cBSelectSatellites->currentIndex() == 1 && (x[j] == 0.0 || P[j + j * nx] == 0.0)) continue;
 
+            ui->tWConsole->item(n, m)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(n, m)->setText(P[i + j * nx] == 0.0 ? s0 : QString::number(SQRT(P[i + j * nx]), 'f', 5));
 			m++;
 		}
@@ -1136,7 +1167,7 @@ void MonitorDialog::showCovariance()
 void MonitorDialog::setObservations()
 {
     const QString label[] = {tr("Trcv (GPST)"), tr("SAT"), tr("STR")};
-    int i, j = 0, width[] = {230, 46, 40};
+    int i, j = 0, width[] = {246, 46, 42};
     int nex = ui->cBSelectObservation->currentIndex() ? NEXOBS : 0;
     // Show standard deviations when the extended observations are
     // also selected, but this could be a separate option.
@@ -1155,11 +1186,11 @@ void MonitorDialog::setObservations()
         header << (i < NFREQ ? tr("C%1").arg(i+1) : tr("CX%1").arg(i - NFREQ + 1));
     }
     for (i = 0; i < NFREQ + nex; i++) {
-        ui->tWConsole->setColumnWidth(j++, 50 * fontScale / 96);
+        ui->tWConsole->setColumnWidth(j++, 53 * fontScale / 96);
         header << (i < NFREQ ? tr("S%1").arg(i+1) : tr("SX%1").arg(i - NFREQ + 1));
     }
     for (i = 0; i < NFREQ + nex; i++) {
-        ui->tWConsole->setColumnWidth(j++, 135 * fontScale / 96);
+        ui->tWConsole->setColumnWidth(j++, 145 * fontScale / 96);
         header << (i < NFREQ ? tr("P%1 (m)").arg(i+1) : tr("PX%1 (m)").arg(i - NFREQ + 1));
         if (std) {
           ui->tWConsole->setColumnWidth(j++, 65 * fontScale / 96);
@@ -1167,7 +1198,7 @@ void MonitorDialog::setObservations()
         }
     }
     for (i = 0; i < NFREQ + nex; i++) {
-        ui->tWConsole->setColumnWidth(j++, 160 * fontScale / 96);
+        ui->tWConsole->setColumnWidth(j++, 150 * fontScale / 96);
         header << (i < NFREQ ? tr("L%1 (cycle)").arg(i+1) : tr("LX%1 (cycle)").arg(i - NFREQ + 1));
         if (std) {
           ui->tWConsole->setColumnWidth(j++, 75 * fontScale / 96);
@@ -1175,11 +1206,11 @@ void MonitorDialog::setObservations()
         }
     }
     for (i = 0; i < NFREQ + nex; i++) {
-        ui->tWConsole->setColumnWidth(j++, 120 * fontScale / 96);
+        ui->tWConsole->setColumnWidth(j++, 106 * fontScale / 96);
         header << (i < NFREQ ? tr("D%1 (Hz)").arg(i+1) : tr("DX%1 (Hz)").arg(i - NFREQ + 1));
 	}
     for (i = 0; i < NFREQ + nex; i++) {
-        ui->tWConsole->setColumnWidth(j++, 15 * fontScale / 96);
+        ui->tWConsole->setColumnWidth(j++, 10 * fontScale / 96);
         header << "I";
 	}
     ui->tWConsole->setHorizontalHeaderLabels(header);
@@ -1236,29 +1267,44 @@ void MonitorDialog::showObservations()
             else ui->tWConsole->item(i, j++)->setText("-");
         }
         for (k = 0; k < NFREQ + nex; k++) {
-            if (obs[i].SNR[k]) ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].SNR[k], 'f', 1));
+            if (obs[i].SNR[k]) {
+              ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+              ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].SNR[k], 'f', 1));
+            }
             else ui->tWConsole->item(i, j++)->setText("-");
         }
         for (k = 0; k < NFREQ + nex; k++) {
+            ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].P[k], 'f', 3));
             if (std) {
-              if (obs[i].Pstd[k]) ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].Pstd[k], 'f', 3));
+              if (obs[i].Pstd[k]) {
+                ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+                ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].Pstd[k], 'f', 3));
+              }
               else ui->tWConsole->item(i, j++)->setText("-");
             }
         }
         for (k = 0; k < NFREQ + nex; k++) {
+            ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].L[k], 'f', 3));
             if (std) {
-              if (obs[i].Lstd[k]) ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].Lstd[k], 'f', 4));
+              if (obs[i].Lstd[k]) {
+                ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+                ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].Lstd[k], 'f', 4));
+              }
               else ui->tWConsole->item(i, j++)->setText("-");
             }
         }
-        for (k = 0; k < NFREQ + nex; k++)
+        for (k = 0; k < NFREQ + nex; k++) {
+            ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].D[k], 'f', 3));
-        for (k = 0; k < NFREQ + nex; k++)
+        }
+        for (k = 0; k < NFREQ + nex; k++) {
+            ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(i, j++)->setText(QString::number(obs[i].LLI[k]));
-	}
-        free(obs);
+        }
+    }
+    free(obs);
 }
 //---------------------------------------------------------------------------
 void MonitorDialog::setNavigationGPS()
@@ -1270,27 +1316,47 @@ void MonitorDialog::setNavigationGPS()
         << tr("deltan (deg/s)") << tr("OMEGAdot (deg/s)") << tr("IDOT (deg/s)")
         << tr("Cuc (rad)") << tr("Cus (rad)") << tr("Crc (m)") << tr("Crs (m)") << tr("Cic (rad)") << tr("Cis (rad)")
         << tr("af0 (ns)") << tr("af1 (ns/s)") << tr("af2 (ns/s2)");
-    if (sys == SYS_GAL)
+    if (sys & (SYS_GPS | SYS_SBS | SYS_QZS | SYS_LEO))
+      header << tr("TGD (ns)");
+    if (sys & SYS_GAL)
         header	<< tr("BGD E1-E5a (ns)") << tr("BGD E1-E5b (ns)");
-    else if (sys & SYS_BDS)
+    if (sys & SYS_BDS)
         header	<< tr("TGD B1I (ns)") << tr("TGD B2I/B2b (ns)") << tr("TGD B1Cp (ns)") << tr("TGD B2ap (ns)") << tr("ISC B1Cd (ns)") << tr("TGD B2ad (ns)");
-    else
-        header	<< tr("TGD (ns)");
-
     header << tr("Code") << tr("Flag");
-    int i, width[] = {
-        46, 46, 60, 30, 30, 25, 25, 200, 200, 200, 140, 110, 90, 140, 130, 90, 140, 140, 120,
-        120, 120, 120, 120, 120, 120, 120, 120, 120,
-        140, 140, 140, 140, 140, 140, 50, 50
-	};
     ui->tWConsole->setColumnCount(header.count());
     ui->tWConsole->setRowCount(0);
 
-    for (i = 0; i < ui->tWConsole->columnCount(); i++)
-        ui->tWConsole->setColumnWidth(i, width[i] * fontScale / 96);
+    int j = 0;
+    {
+      unsigned width[] = {
+        46, 46, 60, 46, 46, 46, 46, 206, 206, 206, 145, 125, 105, 135, 128, 115, 140, 140, 130,
+        130, 125, 125, 120, 125, 125, 125, 120, 120 };
+      for (unsigned i = 0; i < 28 && j < ui->tWConsole->columnCount(); i++)
+        ui->tWConsole->setColumnWidth(j++, width[i] * fontScale / 96);
+    }
+    if (sys & (SYS_GPS | SYS_SBS | SYS_QZS | SYS_LEO)) {
+      if (j < ui->tWConsole->columnCount())
+        ui->tWConsole->setColumnWidth(j++, 100 * fontScale / 96);
+    }
+    if (sys & SYS_GAL) {
+      unsigned width[] = { 120, 120 };
+      for (unsigned i = 0; i < 2 && j < ui->tWConsole->columnCount(); i++)
+        ui->tWConsole->setColumnWidth(j++, width[i] * fontScale / 96);
+    }
+    if (sys & SYS_BDS) {
+      unsigned width[] = { 120, 120, 120, 120, 120, 120 };
+      for (unsigned i = 0; i < 6 && j < ui->tWConsole->columnCount(); i++)
+        ui->tWConsole->setColumnWidth(j++, width[i] * fontScale / 96);
+    }
     ui->tWConsole->setHorizontalHeaderLabels(header);
+    {
+      // Code and Flag.
+      unsigned width[] = { 52, 52 };
+      for (unsigned i = 0; i < 2 && j < ui->tWConsole->columnCount(); i++)
+        ui->tWConsole->setColumnWidth(j++, width[i] * fontScale / 96);
+    }
 
-    if (sys == SYS_GAL) {
+    if (sys & SYS_GAL) {
         ui->lblInformation->setText((ui->cBSelectEphemeris->currentIndex() % 2) ? tr("F/NAV") : tr("I/NAV"));
     } else {
         ui->lblInformation->setText("");
@@ -1328,11 +1394,11 @@ void MonitorDialog::showNavigationsGPS()
             (ssys == SYS_QZS ? (eph[k].svh & 0xfe) == 0 : eph[k].svh == 0);
         if (ui->cBSelectSatellites->currentIndex() == 1 && !valid) continue;
         nsat++;
-	}
+    }
     if (nsat < 1) {
         ui->tWConsole->setRowCount(0);
-		return;
-	}
+        return;
+    }
     if (ui->tWConsole->rowCount() != nsat) {
         ui->tWConsole->setRowCount(nsat);
         for (int row = 0; row < nsat; row++)
@@ -1350,13 +1416,18 @@ void MonitorDialog::showNavigationsGPS()
         if (ui->cBSelectSatellites->currentIndex() == 1 && !valid) continue;
         satno2id(k + 1, id);
         ui->tWConsole->item(n, j++)->setText(id);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(prn));
         ui->tWConsole->item(n, j++)->setText(valid ? tr("OK") : tr("-"));
         if (eph[k].iode < 0) s = "-"; else s = QString::number(eph[k].iode);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(s);
         if (eph[k].iodc < 0) s = "-"; else s = QString::number(eph[k].iodc);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(s);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].sva));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].svh, 16));
         if (eph[k].toe.time != 0) time2str(eph[k].toe, tstr, 0); else strcpy(tstr, "-");
         ui->tWConsole->item(n, j++)->setText(tstr);
@@ -1364,35 +1435,69 @@ void MonitorDialog::showNavigationsGPS()
         ui->tWConsole->item(n, j++)->setText(tstr);
         if (eph[k].ttr.time != 0) time2str(eph[k].ttr, tstr, 0); else strcpy(tstr, "-");
         ui->tWConsole->item(n, j++)->setText(tstr);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].A, 'f', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].e, 'f', 8));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].i0 * R2D, 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].OMG0 * R2D, 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].omg * R2D, 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].M0 * R2D, 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].deln * R2D, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].OMGd * R2D, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].idot * R2D, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].cuc, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].cus, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].crc, 'E', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].crs, 'E', 3));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].cic, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].cis, 'E', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].f0 * 1E9, 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].f1 * 1E9, 'f', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].f2 * 1E9, 'f', 4));
-        ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[0] * 1E9, 'f', 2));
-        if ((sys == SYS_GAL) || (sys & SYS_BDS))
-            ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[1] * 1E9, 'f', 2));
-        if (sys & SYS_BDS)
-        {
-            ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[2] * 1E9, 'f', 2));
-            ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[3] * 1E9, 'f', 2));
-            ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[4] * 1E9, 'f', 2));
-            ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[5] * 1E9, 'f', 2));
+        if (sys & (SYS_GPS | SYS_SBS | SYS_QZS | SYS_LEO)) {
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[0] * 1E9, 'f', 2));
         }
+        if (sys & SYS_GAL) {
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[0] * 1E9, 'f', 2));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[1] * 1E9, 'f', 2));
+        }
+        if (sys & SYS_BDS) {
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[0] * 1E9, 'f', 2));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[1] * 1E9, 'f', 2));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[2] * 1E9, 'f', 2));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[3] * 1E9, 'f', 2));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[4] * 1E9, 'f', 2));
+          ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+          ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].tgd[5] * 1E9, 'f', 2));
+        }
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].code, 16));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(eph[k].flag, 16));
         n++;
 	}
@@ -1406,7 +1511,7 @@ void MonitorDialog::setGlonassNavigations()
            << tr("Ax (m/s2)") << tr("Ay (m/s2)") << tr("Az (m/s2)") << tr("Tau (ns)") << tr("Gamma (ns/s)") << tr("dTau L1-L2 (ns)");
 
     int i, width[] = {
-        46, 46, 60, 30, 30, 25, 110, 200, 200, 140, 140, 140, 130, 130, 130, 95, 95, 95, 110, 140, 140
+        46, 46, 60, 46, 46, 46, 110, 206, 206, 140, 140, 140, 130, 130, 130, 115, 115, 115, 115, 140, 140
 	};
     ui->tWConsole->setColumnCount(21);
     ui->tWConsole->setRowCount(0);
@@ -1419,8 +1524,8 @@ void MonitorDialog::setGlonassNavigations()
 //---------------------------------------------------------------------------
 void MonitorDialog::showGlonassNavigations()
 {
-	geph_t geph[NSATGLO];
-	gtime_t time;
+    geph_t geph[NSATGLO];
+    gtime_t time;
     QString s;
     char tstr[40], id[8];
     int i, n, nsat, valid, prn, off = ui->cBSelectEphemeris->currentIndex();
@@ -1443,17 +1548,18 @@ void MonitorDialog::showGlonassNavigations()
             (geph[i].svh & 9) == 0 && (geph[i].svh & 6) != 4;
         if (ui->cBSelectSatellites->currentIndex() == 1 && !valid) continue;
         nsat++;
-	}
+    }
     if (nsat < 1) {
         ui->tWConsole->setRowCount(0);
-		return;
-	}
+        return;
+    }
 
     if (ui->tWConsole->rowCount() != nsat) {
         ui->tWConsole->setRowCount(nsat);
-        for (int row = 0; row < nsat; row++)
+        for (int row = 0; row < nsat; row++) {
             for (int col = 0; col < ui->tWConsole->columnCount(); col++)
                 ui->tWConsole->setItem(row, col, new QTableWidgetItem());
+        }
     }
 
     for (i = 0, n = 0; i < NSATGLO; i++) {
@@ -1463,14 +1569,19 @@ void MonitorDialog::showGlonassNavigations()
         if (ui->cBSelectSatellites->currentIndex() == 1 && !valid) continue;
         prn = MINPRNGLO + i;
         satno2id(satno(SYS_GLO, prn), id);
-                ui->tWConsole->item(n, j++)->setText(id);
+        ui->tWConsole->item(n, j++)->setText(id);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(prn));
         ui->tWConsole->item(n, j++)->setText(valid ? tr("OK") : tr("-"));
         if (geph[i].iode < 0) s = "-";
         else s = QString::number(geph[i].iode);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(s);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].frq));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].svh, 16));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].age));
         if (geph[i].toe.time != 0) time2str(geph[i].toe, tstr, 0);
         else strcpy(tstr, "-");
@@ -1478,17 +1589,29 @@ void MonitorDialog::showGlonassNavigations()
         if (geph[i].tof.time != 0) time2str(geph[i].tof, tstr, 0);
         else strcpy(tstr, "-");
         ui->tWConsole->item(n, j++)->setText(tstr);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].pos[0], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].pos[1], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].pos[2], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].vel[0], 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].vel[1], 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].vel[2], 'f', 5));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].acc[0], 'f', 7));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].acc[1], 'f', 7));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].acc[2], 'f', 7));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].taun * 1E9, 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].gamn * 1E9, 'f', 4));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(n, j++)->setText(QString::number(geph[i].dtaun * 1E9, 'f', 2));
         n++;
 	}
@@ -1557,6 +1680,7 @@ void MonitorDialog::showSbsNavigations()
         prn = MINPRNSBS + i;
         satno2id(satno(SYS_SBS, prn), id);
         ui->tWConsole->item(i, j++)->setText(id);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(prn));
         ui->tWConsole->item(i, j++)->setText(valid ? tr("OK") : tr("-"));
         if (seph[i].t0.time) time2str(seph[i].t0, tstr, 0);
@@ -1565,21 +1689,34 @@ void MonitorDialog::showSbsNavigations()
         if (seph[i].tof.time) time2str(seph[i].tof, tstr, 0);
         else strcpy(tstr, "-");
         ui->tWConsole->item(i, j++)->setText(tstr);
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].svh, 16));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].sva));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].pos[0], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].pos[1], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].pos[2], 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].vel[0], 'f', 6));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].vel[1], 'f', 6));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].vel[2], 'f', 6));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].acc[0], 'f', 7));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].acc[1], 'f', 7));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].acc[2], 'f', 7));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].af0 * 1E9, 'f', 2));
+        ui->tWConsole->item(n, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(seph[i].af1 * 1E9, 'f', 4));
-		n++;
-	}
+        n++;
+    }
 }
 //---------------------------------------------------------------------------
 void MonitorDialog::setIonUtc()
@@ -1699,7 +1836,7 @@ void MonitorDialog::setStream()
     header	<< tr("STR") << tr("Stream") << tr("Type") << tr("Format") << tr("Mode") << tr("State") << tr("Input (bytes)") << tr("Input (bps)")
         << tr("Output (bytes)") << tr("Output (bps)") << tr("Path") << tr("Message");
 
-    int i, width[] = {45, 180, 120, 150, 60, 55, 120, 110, 135, 120, 220, 220};
+    int i, width[] = {55, 200, 135, 160, 60, 55, 150, 125, 152, 130, 420, 420};
 
     ui->tWConsole->setColumnCount(12);
     ui->tWConsole->setRowCount(MAXSTRRTK + 1);
@@ -1761,9 +1898,13 @@ void MonitorDialog::showStream()
         if (stream[i].mode & STR_MODE_W) mode = mode + (mode == "" ? "" : "/") + tr("W");
         ui->tWConsole->item(i, j++)->setText(mode);
         ui->tWConsole->item(i, j++)->setText(state[stream[i].state + 1]);
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(stream[i].inb));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(stream[i].inr));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(stream[i].outb));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(stream[i].outr));
         strncpy(path, stream[i].path, 1023);
         char *pp = path;
@@ -2040,7 +2181,7 @@ void MonitorDialog::setRtcm()
 {
     header.clear();
     header << tr("Parameter") << tr("Value");
-    int i, width[] = {240, 520};
+    int i, width[] = {255, 600};
 
     ui->tWConsole->setColumnCount(2);
     ui->tWConsole->setRowCount(15);
@@ -2178,9 +2319,13 @@ void MonitorDialog::showRtcmDgps()
         bool valid = dgps[i].t0.time && fabs(timediff(time, dgps[i].t0)) <= 1800.0;
         ui->tWConsole->item(i, j++)->setText(id);
         ui->tWConsole->item(i, j++)->setText(valid ? tr("OK") : tr("-"));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(dgps[i].prc, 'f', 3));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(dgps[i].rrc, 'f', 4));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(dgps[i].iod));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(dgps[i].udre));
         if (dgps[i].t0.time) time2str(dgps[i].t0, tstr, 0);
         else strcpy(tstr, "-");
@@ -2194,7 +2339,7 @@ void MonitorDialog::setRtcmSsr()
     header	<< tr("SAT") << tr("Status") << tr("UDI (s)") << tr("UDHR (s)") << tr("IOD") << tr("URA") << tr("Datum") << tr("T0")
             << tr("D0-A (m)") << tr("D0-C (m)") << tr("D0-R (m)") << tr("D1-A (mm/s)") << tr("D1-C (mm/s)") << tr("D1-R (mm/s)")
             << tr("C0 (m)") << tr("C1 (mm/s)") << tr("C2 (mm/s²)") << tr("C-HR (m)") << tr("Code Bias (m)") << tr("Phase Bias (m)");
-    int i, width[] = { 46, 60, 70, 90, 30, 25, 70, 115, 90, 90, 90, 120, 120, 120, 90, 120, 120, 120, 400, 400 };
+    int i, width[] = { 46, 60, 70, 90, 45, 25, 70, 210, 90, 90, 90, 120, 120, 120, 90, 120, 120, 120, 400, 400 };
 
     ui->tWConsole->setColumnCount(20);
     ui->tWConsole->setRowCount(0);
@@ -2243,22 +2388,35 @@ void MonitorDialog::showRtcmSsr()
         ui->tWConsole->item(i, j++)->setText(id);
         bool valid = ssr[i].t0[0].time && fabs(timediff(time, ssr[i].t0[0])) <= 1800.0;
         ui->tWConsole->item(i, j++)->setText(valid ? tr("OK") : tr("-"));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].udi[0], 'f', 0));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].udi[2], 'f', 0));
         if (ssr[i].iode < 0) s = "-";
         else s = QString::number(ssr[i].iode);
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(s);
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].ura));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].refd));
         if (ssr[i].t0[0].time) time2str(ssr[i].t0[0], tstr, 0); else strcpy(tstr, "-");
         ui->tWConsole->item(i, j++)->setText(tstr);
-        for (k = 0; k < 3; k++)
+        for (k = 0; k < 3; k++) {
+            ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].deph[k], 'f', 3));
-        for (k = 0; k < 3; k++)
+        }
+        for (k = 0; k < 3; k++) {
+            ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].ddeph[k] * 1E3, 'f', 3));
+        }
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].dclk[0], 'f', 3));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].dclk[1] * 1E3, 'f', 3));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].dclk[2] * 1E3, 'f', 5));
+        ui->tWConsole->item(i, j)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         ui->tWConsole->item(i, j++)->setText(QString::number(ssr[i].hrclk, 'f', 3));
 
         s = "";
