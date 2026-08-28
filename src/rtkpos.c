@@ -1114,63 +1114,6 @@ static void udstate(rtk_t *rtk, const obsd_t *obs, const int *sat,
         udbias(rtk,tt,obs,sat,iu,ir,ns,nav);
     }
 }
-/* UD (undifferenced) phase/code residual for satellite ----------------------*/
-static void zdres_sat(int base, double r, const obsd_t *obs, const nav_t *nav, const double *azel,
-                      const prcopt_t *opt, double *y, double *freq) {
-  int nf = NF(opt);
-  if (opt->ionoopt == IONOOPT_IFLC) { /* Iono-free linear combination */
-    int sat = obs->sat;
-    int sys = satsys(sat, NULL);
-    int code1 = obs->code[0];
-    double freq1 = sat2freq(sat, code1, nav);
-    int f2 = seliflc(opt->nf, sys);
-    int code2 = obs->code[f2];
-    double freq2 = sat2freq(sat, code2, nav);
-
-    if (freq1 == 0.0 || freq2 == 0.0) return;
-
-    if (testsnr(base, 0, azel[1], obs->SNR[0], &opt->snrmask) ||
-        testsnr(base, f2, azel[1], obs->SNR[f2], &opt->snrmask))
-      return;
-
-    double C1 = SQR(freq1) / (SQR(freq1) - SQR(freq2));
-    double C2 = -SQR(freq2) / (SQR(freq1) - SQR(freq2));
-
-    /* Calc receiver antenna phase center correction */
-    double dant1 = antmodel(opt->pcvr + base, opt->antdel[base], azel, opt->posopt[1], freq1);
-    double dant2 = antmodel(opt->pcvr + base, opt->antdel[base], azel, opt->posopt[1], freq2);
-    double dant_if = C1 * dant1 + C2 * dant2;
-
-    if (obs->L[0] != 0.0 && obs->L[f2] != 0.0) {
-      y[0] = C1 * obs->L[0] * CLIGHT / freq1 + C2 * obs->L[f2] * CLIGHT / freq2 - r - dant_if;
-    }
-    if (obs->P[0] != 0.0 && obs->P[f2] != 0.0) {
-      y[nf] = C1 * obs->P[0] + C2 * obs->P[f2] - r - dant_if;
-    }
-    freq[0] = 1.0;
-    return;
-  }
-
-  int sat = obs->sat;
-  for (int i = 0; i < nf; i++) {
-    int code = obs->code[i];
-    freq[i] = sat2freq(sat, code, nav);
-    if (freq[i] == 0.0) continue;
-
-    /* Check SNR mask */
-    if (testsnr(base, i, azel[1], obs->SNR[i], &opt->snrmask)) {
-      continue;
-    }
-    /* Calc receiver antenna phase center correction */
-    double dant = antmodel(opt->pcvr + base, opt->antdel[base], azel, opt->posopt[1], freq[i]);
-
-    /* Residuals = observable - estimated range */
-    if (obs->L[i] != 0.0) y[i] = obs->L[i] * CLIGHT / freq[i] - r - dant;
-    if (obs->P[i] != 0.0) y[i + nf] = obs->P[i] - r - dant;
-    trace(4, "zdres_sat: %d: L=%.6f P=%.6f r=%.6f f=%.0f\n", obs->sat, obs->L[i], obs->P[i], r,
-          freq[i]);
-  }
-}
 /* Undifferenced phase/code residuals ----------------------------------------
     Calculate zero diff residuals [observed pseudorange - range]
         output is in y[0:nu-1], only shared input with base is nav
@@ -1182,11 +1125,11 @@ static void zdres_sat(int base, double r, const obsd_t *obs, const nav_t *nav, c
         I   var  = variance of ephemeris
         I   svh  = sat health flags
         I   nav  = sat nav data
-        I   rr   = rcvr pos (x,y,z)
+        I   rr   = rcvr pos (x,y,z), marker position
         I   opt  = options
         O   y[(0:1)+i*2] = zero diff residuals {phase,code} (m)
-        O   e    = line of sight unit vectors to sats
-        O   azel = [az, el] to sats                                           */
+        O   e    = line of sight unit vectors to sats, from phase center
+        O   azel = [az, el] to sats, from phase center, from phase centers, per sat. */
 static int zdres(int base, const obsd_t *obs, int n, const double *rs, const double *dts,
                  const double *var, const int *svh, const nav_t *nav, const double *rr,
                  const prcopt_t *opt, double *y, double *e, double *azel, double *freq) {
@@ -1215,33 +1158,147 @@ static int zdres(int base, const obsd_t *obs, int n, const double *rs, const dou
 
   /* Loop through satellites */
   for (int i = 0; i < n; i++) {
-    /* Compute geometric-range and azimuth/elevation angle */
-    double r = geodist(rs + i * 6, rr_, e + i * 3);
-    if (r <= 0.0) continue;
-    if (satazel(pos, e + i * 3, azel + i * 2) < opt->elmin) continue;
+    int sat = obs[i].sat;
 
-    /* Excluded satellite? */
-    if (satexclude(obs[i].sat, var[i], svh[i], opt)) continue;
+    if (opt->ionoopt == IONOOPT_IFLC) { /* Iono-free linear combination */
+      int sys = satsys(sat, NULL);
+      int code1 = obs[i].code[0];
+      double freq1 = sat2freq(sat, code1, nav);
+      int f2 = seliflc(opt->nf, sys);
+      int code2 = obs[i].code[f2];
+      double freq2 = sat2freq(sat, code2, nav);
 
-    /* Adjust range for satellite clock-bias */
-    r += -CLIGHT * dts[i * 2];
+      if (freq1 == 0.0 || freq2 == 0.0) continue;
+      double C1 = SQR(freq1) / (SQR(freq1) - SQR(freq2));
+      double C2 = -SQR(freq2) / (SQR(freq1) - SQR(freq2));
 
-    /* Adjust range for troposphere delay model */
-    double dtrp = 0.0;
-    if (opt->tropopt <= TROPOPT_SAAS) {
-      dtrp = tropmodel(obs[0].time, pos, azel + i * 2, REL_HUMI);
-    } else if (opt->tropopt == TROPOPT_SBAS) {
-      double var1;
-      dtrp = sbstropcorr(obs[0].time, pos, azel + i * 2, &var1);
-    } else if (opt->tropopt >= TROPOPT_EST) {
-      // Hydrostatic only.
-      dtrp = tropmodel(obs[0].time, pos, azel + i * 2, 0.0);
+      // Receiver antenna phase center offset.
+      double pco[3]; // ENU
+      double pco1[3], pco2[3];
+      antpco(opt->pcvr + base, freq1, pco1);
+      antpco(opt->pcvr + base, freq2, pco2);
+      for (int j = 0; j < 3; j++) pco[j] = C1 * pco1[j] + C2 * pco2[j];
+
+      // Add in the antenna delta, which includes the offset from the marker
+      // to the antenna reference point plus eccentricities.
+      for (int j = 0; j < 3; j++) pco[j] += opt->antdel[base][j];
+      double dr[3];
+      enu2ecef(pos, pco, dr);
+      double rpc[3];
+      for (int j = 0; j < 3; j++) rpc[j] = rr_[j] + dr[j];
+      // Recalculate the position, now for the phase center.
+      double rpc_pos[3];
+      ecef2pos(rpc, rpc_pos);
+
+      // Compute geometric-range and azimuth/elevation angle
+      double r = geodist(rs + i * 6, rpc, e + i * 3);
+      if (r <= 0.0) continue;
+      if (satazel(rpc_pos, e + i * 3, azel + i * 2) < opt->elmin) continue;
+
+      // Check SNR mask
+      if (testsnr(base, 0, azel[1 + i * 2], obs[i].SNR[0], &opt->snrmask) ||
+          testsnr(base, f2, azel[1 + i * 2], obs[i].SNR[f2], &opt->snrmask))
+        continue;
+
+      // Excluded satellite?
+      if (satexclude(sat, var[i], svh[i], opt)) continue;
+
+      // Adjust range for satellite clock-bias.
+      r += -CLIGHT * dts[i * 2];
+
+      // Adjust range for troposphere delay model.
+      double dtrp = 0.0;
+      if (opt->tropopt <= TROPOPT_SAAS) {
+        dtrp = tropmodel(obs[i].time, rpc_pos, azel + i * 2, REL_HUMI);
+      } else if (opt->tropopt == TROPOPT_SBAS) {
+        double vart;
+        dtrp = sbstropcorr(obs[i].time, rpc_pos, azel + i * 2, &vart);
+      } else if (opt->tropopt >= TROPOPT_EST) {
+        // Hydrostatic only.
+        dtrp = tropmodel(obs[i].time, rpc_pos, azel + i * 2, 0.0);
+      }
+
+      // Calc receiver antenna phase center variation, from the phase center
+      double dant_if = 0.0;
+      if (opt->posopt[1]) {
+        double dant1 = antpcv(opt->pcvr + base, azel + i * 2, freq1);
+        double dant2 = antpcv(opt->pcvr + base, azel + i * 2, freq2);
+        dant_if = C1 * dant1 + C2 * dant2;
+      }
+
+      if (obs[i].L[0] != 0.0 && obs[i].L[f2] != 0.0)
+        y[0 + i * nf * 2] = C1 * obs[i].L[0] * CLIGHT / freq1 + C2 * obs[i].L[f2] * CLIGHT / freq2 - (r + dant_if + dtrp);
+      if (obs[i].P[0] != 0.0 && obs[i].P[f2] != 0.0)
+        y[0 + nf + i * nf * 2] = C1 * obs[i].P[0] + C2 * obs[i].P[f2] - (r + dant_if + dtrp);
+      freq[i * nf] = 1.0;
+      trace(4, "zdres: sat=%d L=%.6f P=%.6f r=%.6f c*dts=%.6f dtrp=%.6f dant=%.6lf\n", sat, obs[i].L[0], obs[i].P[0], r, CLIGHT * dts[i * 2], dtrp, dant_if);
     }
-    r += dtrp;
-    trace(4, "sat=%d r=%.6f c*dts=%.6f dtrp=%.6f\n", obs[i].sat, r, CLIGHT * dts[i * 2], dtrp);
+    else {
+      for (int f = 0; f < nf; f++) {
+        int code = obs[i].code[f];
+        double frq = sat2freq(sat, code, nav);
+        freq[f + i * nf] = frq;
+        if (frq == 0.0) continue;
+        // Receiver antenna phase center offset.
+        double pco[3];
+        antpco(opt->pcvr + base, frq, pco);
 
-    /* Calc undifferenced phase/code residual for satellite */
-    zdres_sat(base, r, obs + i, nav, azel + i * 2, opt, y + i * nf * 2, freq + i * nf);
+        // Add in the antenna delta, which includes the offset from the marker
+        // to the antenna reference point plus eccentricities.
+        for (int j = 0; j < 3; j++) pco[j] += opt->antdel[base][j];
+        double dr[3];
+        enu2ecef(pos, pco, dr);
+        double rpc[3];
+        for (int j = 0; j < 3; j++) rpc[j] = rr_[j] + dr[j];
+        // Recalculate the position, now for the phase center.
+        double rpc_pos[3];
+        ecef2pos(rpc, rpc_pos);
+
+        // Compute geometric-range and azimuth/elevation angle
+        double r = geodist(rs + i * 6, rpc, e + f * 3 + i * nf * 3);
+        if (r <= 0.0) continue;
+        if (satazel(rpc_pos, e + f * 3 + i * nf * 3, azel + i * 2) < opt->elmin) continue;
+
+        // Check SNR mask
+        if (testsnr(base, f, azel[1 + i * 2], obs[i].SNR[f], &opt->snrmask)) continue;
+
+        // Excluded satellite?
+        if (satexclude(sat, var[i], svh[i], opt)) continue;
+
+        // Adjust range for satellite clock-bias
+        r += -CLIGHT * dts[i * 2];
+
+        // Adjust range for troposphere delay model.
+        double dtrp = 0.0;
+        if (opt->tropopt <= TROPOPT_SAAS) {
+          dtrp = tropmodel(obs[i].time, rpc_pos, azel + i * 2, REL_HUMI);
+        } else if (opt->tropopt == TROPOPT_SBAS) {
+          double vart;
+          dtrp = sbstropcorr(obs[i].time, rpc_pos, azel + i * 2, &vart);
+        } else if (opt->tropopt >= TROPOPT_EST) {
+          // Hydrostatic only.
+          dtrp = tropmodel(obs[i].time, rpc_pos, azel + i * 2, 0.0);
+        }
+
+        // Ionospheric correction.
+        double dion = 0.0, vion = 0.0;
+        ionocorr(obs[i].time, nav, sat, rpc_pos, azel + i * 2, opt->ionoopt, &dion, &vion);
+        // Scale iono delay for frequency. The slant factor has already been applied.
+        double C = SQR(FREQL1 / frq);
+
+        // Calc receiver antenna phase center variation, from the phase center.
+        double dant = 0.0;
+        if (opt->posopt[1]) dant = antpcv(opt->pcvr + base, azel + i * 2, frq);
+
+        // Calc undifferenced phase/code residual for satellite
+        // Residuals = observable - estimated range
+        if (obs[i].L[f] != 0.0)
+          y[f + i * nf * 2] = obs[i].L[f] * CLIGHT / frq - (r + dant + dtrp - C * dion);
+        if (obs[i].P[f] != 0.0)
+          y[f + nf + i * nf * 2] = obs[i].P[f] - (r + dant + dtrp + C * dion);
+        trace(4, "zdres: sat=%d f=%d frq=%.0f L=%.6f P=%.6f r=%.6f c*dts=%.6f dtrp=%.6f dion=%.6f dant=%.6lf\n", sat, f, frq, obs[i].L[f], obs[i].P[f], r, CLIGHT * dts[i * 2], dtrp, C * dion, dant);
+      }
+    }
   }
   trace(4, "rr_=%.3f %.3f %.3f\n", rr_[0], rr_[1], rr_[2]);
   trace(4, "pos=%.9f %.9f %.3f\n", pos[0] * R2D, pos[1] * R2D, pos[2]);
@@ -1257,7 +1314,7 @@ static int zdres(int base, const obsd_t *obs, int n, const double *rs, const dou
   return 1;
 }
 /* test valid observation data -----------------------------------------------*/
-static int validobs(int i, int j, int f, int nf, double *y)
+static int validobs(int i, int j, int f, int nf, const double *y)
 {
     /* check for valid residuals */
     return y[f+i*nf*2]!=0.0&&y[f+j*nf*2]!=0.0;
@@ -1360,8 +1417,8 @@ static double prectrop(gtime_t time, const double *pos, int r,
         I P = error covariance matrix of float states
         I sat = list of common sats
         I y = zero diff residuals (code and phase, base and rover)
-        I e = line of sight unit vectors to sats
-        I azel = [az, el] to sats
+        I e = line of sight unit vectors to sats, from phase center
+        I azel = [az, el] to sats, from phase center
         I iu,ir = user and ref indices to sats
         I ns = # of sats
         O v = double diff innovations (measurement-model) (phase and code)
@@ -1369,8 +1426,8 @@ static double prectrop(gtime_t time, const double *pos, int r,
         O R = measurement error covariances
         O vflg = bit encoded list of sats used for each double diff  */
 static int ddres(rtk_t *rtk, const obsd_t *obs, double dt, const double *x,
-                 const double *P, const int *sat, double *y, double *e,
-                 double *azel, double *freq, const int *iu, const int *ir,
+                 const double *P, const int *sat, const double *y, const double *e,
+                 const double *azel, const double *freq, const int *iu, const int *ir,
                  int ns, double *v, double *H, double *R, int *vflg)
 {
     prcopt_t *opt=&rtk->opt;
@@ -1487,14 +1544,15 @@ static int ddres(rtk_t *rtk, const obsd_t *obs, double dt, const double *x,
                 v[nv]=(y[f+iu[i]*nf*2]-y[f+ir[i]*nf*2])-
                       (y[f+iu[j]*nf*2]-y[f+ir[j]*nf*2]);
 
-                /* partial derivatives by rover position, combine unit vectors from two sats */
+                /* Partial derivatives by rover position, combine unit vectors from two sats */
                 if (H) {
-                    for (k=0;k<3;k++) {
-                        Hi[k]=-e[k+iu[i]*3]+e[k+iu[j]*3];  /* translation of innovation to position states */
+                    /* Translation of innovation to position states */
+                    for (int k = 0; k < 3; k++) {
+                        Hi[k] = -e[k + frq * 3 + iu[i] * nf * 3] + e[k + frq * 3 + iu[j] * nf * 3];
                     }
                 }
                 if (opt->ionoopt==IONOOPT_EST) {
-                    /* adjust double-differenced measurements by double-differenced ionospheric delay term */
+                    /* Adjust double-differenced measurements by double-differenced ionospheric delay term */
                     didxi=(code?-1.0:1.0)*im[i]*SQR(FREQL1/freqi);
                     didxj=(code?-1.0:1.0)*im[j]*SQR(FREQL1/freqj);
                     v[nv]-=didxi*x[II(sat[i],opt)]-didxj*x[II(sat[j],opt)];
@@ -1504,10 +1562,10 @@ static int ddres(rtk_t *rtk, const obsd_t *obs, double dt, const double *x,
                     }
                 }
                 if (opt->tropopt>=TROPOPT_EST) {
-                    /* adjust double-differenced measurements by double-differenced tropospheric delay term */
+                    /* Adjust double-differenced measurements by double-differenced tropospheric delay term */
                     v[nv]-=(tropu[i]-tropu[j])-(tropr[i]-tropr[j]);
-                    for (k=0;k<(opt->tropopt<TROPOPT_ESTG?1:3);k++) {
-                        if (!H) continue;
+                    if (!H) continue;
+                    for (int k = 0; k < (opt->tropopt < TROPOPT_ESTG ? 1 : 3); k++) {
                         Hi[IT(0,opt)+k]= (dtdxu[k+i*3]-dtdxu[k+j*3]);
                         Hi[IT(1,opt)+k]=-(dtdxr[k+i*3]-dtdxr[k+j*3]);
                     }
@@ -1690,7 +1748,7 @@ static double intpres(gtime_t time, const obsd_t *obs, int n, const nav_t *nav, 
   satposs(time, rtk->intpres_obsb, rtk->intpres_nb, nav, opt->sateph, rs, dts, var, svh);
 
   // Calculate [measured pseudorange - range] for previous base obs.
-  double yb[MAXOBS * NFREQ * 2], e[MAXOBS * 3], azel[MAXOBS * 2], freq[MAXOBS * NFREQ];
+  double yb[MAXOBS * NFREQ * 2], e[MAXOBS * NFREQ * 3], azel[MAXOBS * 2], freq[MAXOBS * NFREQ];
   if (!zdres(1, rtk->intpres_obsb, rtk->intpres_nb, rs, dts, var, svh, nav, rtk->rb, opt, yb, e,
              azel, freq)) {
     return tt;
@@ -2221,47 +2279,46 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
                   const nav_t *nav)
 {
     prcopt_t *opt=&rtk->opt;
-    gtime_t time=obs[0].time;
-    double *rs,*dts,*var,*y,*e,*azel,*freq,*v,*H,*R,*xp,*Pp,*xa,*bias,dt;
-    int i,j,f,n=nu+nr,ns,ny,nv,sat[MAXSAT],iu[MAXSAT],ir[MAXSAT];
-    int info,vflg[MAXOBS*NFREQ*2+1],svh[MAXOBS*2];
+    int ns,nv;
     int stat=rtk->opt.mode<=PMODE_DGPS?SOLQ_DGPS:SOLQ_FLOAT;
-    int nf=opt->ionoopt==IONOOPT_IFLC?1:opt->nf;
+    int nf=NF(opt);
 
     trace(3,"relpos  : nu=%d nr=%d\n",nu,nr);
 
-    /* define local matrices, n=total observations, base + rover */
-    rs=mat(6,n);            /* range to satellites */
-    dts=mat(2,n);           /* satellite clock biases */
-    var=mat(1,n);
-    y=mat(nf*2,n);
-    e=mat(3,n);
-    azel=zeros(2,n);        /* [az, el] */
-    freq=zeros(nf,n);
+    /* Define local matrices, n=total observations, base + rover */
+    int n = nu + nr;
+    double *rs=mat(6,n);            /* Range to satellites */
+    double *dts=mat(2,n);           /* Satellite clock biases */
+    double *var=mat(1,n), *y=mat(nf*2,n), *e=mat(3*nf,n);
 
     /* init satellite status arrays */
-    for (i=0;i<MAXSAT;i++) {
+    for (unsigned i=0;i<MAXSAT;i++) {
         rtk->ssat[i].sys=satsys(i+1,NULL); /* gnss system */
-        for (j=0;j<NFREQ;j++) {
+        for (unsigned j=0;j<NFREQ;j++) {
             rtk->ssat[i].vsat[j]=0;  /* valid satellite */
-                rtk->ssat[i].snr_rover[j]=0;
-                rtk->ssat[i].snr_base[j] =0;
+            rtk->ssat[i].snr_rover[j]=0;
+            rtk->ssat[i].snr_base[j] =0;
         }
     }
-    /* compute satellite positions, velocities and clocks for base and rover */
+    /* Compute satellite positions, velocities and clocks for base and rover */
+    int svh[MAXOBS*2];
+    gtime_t time = obs[0].time;
     satposs(time,obs,n,nav,opt->sateph,rs,dts,var,svh);
 
-    /* calculate [range - measured pseudorange] for base station (phase and code)
+    /* Calculate [range - measured pseudorange] for base station (phase and code)
          output is in y[nu:nu+nr], see call for rover below for more details                                                 */
     trace(3,"base station:\n");
+    double *azel=zeros(2,n);        /* [az, el] */
+    double *freq=zeros(nf,n);
     if (!zdres(1,obs+nu,nr,rs+nu*6,dts+nu*2,var+nu,svh+nu,nav,rtk->rb,opt,
-               y+nu*nf*2,e+nu*3,azel+nu*2,freq+nu*nf)) {
+               y+nu*nf*2,e+nu*nf*3,azel+nu*2,freq+nu*nf)) {
         errmsg(rtk,"initial base station position error\n");
 
         free(rs); free(dts); free(var); free(y); free(e); free(azel); free(freq);
         return 0;
     }
-    /* time diff between base and rover observations */
+    // Time diff between base and rover observations.
+    double dt = 0;
     if (opt->intpref) {
          /* time-interpolation of base residuals */
         dt=intpres(time,obs+nu,nr,nav,rtk,y+nu*nf*2);
@@ -2277,7 +2334,8 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
             return 1;
         }
     }
-    /* select common satellites between rover and base-station */
+    /* Select common satellites between rover and base-station */
+    int sat[MAXSAT], iu[MAXSAT], ir[MAXSAT];
     if ((ns=selsat(obs,azel,nu,nr,opt,sat,iu,ir))<=0) {
         errmsg(rtk,"no common satellite\n");
 
@@ -2289,23 +2347,22 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
     udstate(rtk,obs,sat,iu,ir,ns,nav);
     trace(4,"after udstate x="); tracemat(4,rtk->x,1,NR(opt),13,4);
 
-    for (i=0;i<ns;i++) for (j=0;j<nf;j++) {
-
-        /* snr of base and rover receiver */
+    for (unsigned i=0;i<ns;i++) for (unsigned j=0;j<nf;j++) {
+        // SNR of base and rover receiver.
         rtk->ssat[sat[i]-1].snr_rover[j]=obs[iu[i]].SNR[j];
         rtk->ssat[sat[i]-1].snr_base[j] =obs[ir[i]].SNR[j];
     }
 
-    /* initialize Pp,xa to zero, xp to rtk->x */
-    xp=mat(rtk->nx,1); Pp=zeros(rtk->nx,rtk->nx); xa=mat(rtk->nx,1);
+    // Initialize Pp,xa to zero, xp to rtk->x.
+    double *xp=mat(rtk->nx,1), *Pp=zeros(rtk->nx,rtk->nx), *xa=mat(rtk->nx,1);
     matcpy(xp,rtk->x,rtk->nx,1);
     matcpy(Pp,rtk->P,rtk->nx,rtk->nx);
 
-    ny=ns*nf*2+2;
-    v=mat(ny,1); H=zeros(rtk->nx,ny); R=mat(ny,ny); bias=mat(rtk->nx,1);
+    unsigned ny=ns*nf*2+2;
+    double *v=mat(ny,1), *H=zeros(rtk->nx,ny), *R=mat(ny,ny), *bias=mat(rtk->nx,1);
 
     trace(3,"rover:  dt=%.3f\n",dt);
-    for (i=0;i<opt->niter;i++) {
+    for (unsigned i=0;i<opt->niter;i++) {
         /* calculate zero diff residuals [range - measured pseudorange] for rover (phase and code)
             output is in y[0:nu-1], only shared input with base is nav
                 obs  = sat observations
@@ -2336,6 +2393,7 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
                 O H = partial derivatives
                 O R = double diff measurement error covariances
                 O vflg = list of sats used for dd  */
+        int vflg[MAXOBS*NFREQ*2+1];
         if ((nv=ddres(rtk,obs,dt,xp,Pp,sat,y,e,azel,freq,iu,ir,ns,v,H,R,vflg))<4) {
             errmsg(rtk,"not enough double-differenced residual, n=%d\n", nv);
             stat=SOLQ_NONE;
@@ -2346,7 +2404,8 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
                 xp=x+K*v
                 Pp=(I-K*H')*P                  */
         trace(3,"before filter x=");tracemat(3,rtk->x,1,NP(opt),13,6);
-        if ((info=filter(xp,Pp,H,v,R,rtk->nx,nv))) {
+        int info = filter(xp,Pp,H,v,R,rtk->nx,nv);
+        if (info != 0) {
             errmsg(rtk,"filter error (info=%d)\n",info);
             stat=SOLQ_NONE;
             break;
@@ -2357,10 +2416,11 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
     /* calc zero diff residuals again after kalman filter update */
     if (stat!=SOLQ_NONE&&zdres(0,obs,nu,rs,dts,var,svh,nav,xp,opt,y,e,azel,freq)) {
 
-        /* calc double diff residuals again after kalman filter update for float solution */
+        /* Calc double diff residuals again after kalman filter update for float solution */
+        int vflg[MAXOBS*NFREQ*2+1];
         nv=ddres(rtk,obs,dt,xp,Pp,sat,y,e,azel,freq,iu,ir,ns,v,NULL,R,vflg);
-        
-        /* validation of float solution, always returns 1, msg to trace file if large residual */
+
+        /* Validation of float solution, always returns 1, msg to trace file if large residual */
         if (valpos(rtk,v,R,vflg,nv,4.0)) {
 
             /* copy states */
@@ -2369,7 +2429,7 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
 
             /* update valid satellite status for ambiguity control */
             rtk->sol.ns=0;
-            for (i=0;i<ns;i++) for (f=0;f<nf;f++) {
+            for (unsigned i=0;i<ns;i++) for (unsigned f=0;f<nf;f++) {
                 if (!rtk->ssat[sat[i]-1].vsat[f]) continue;
                 rtk->ssat[sat[i]-1].outc[f]=0;
                 if (f==0) rtk->sol.ns++; /* valid satellite count by L1 */
@@ -2382,13 +2442,13 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
                  * vflg: bits 16-23 = reference satellite, bits 8-15 = other satellite,
                  * bits 4-7 = measurement type, bits 0-3 = zero-based frequency index.
                  * Mark both satellites to count each only once across all DDs. */
-                for (i=0;i<nv;i++) {
+                for (unsigned i=0;i<nv;i++) {
                     if ((vflg[i]&0xFF)!=0x10) continue; /* type 1: code, frequency index 0 */
                     valid_code[((vflg[i]>>16)&0xFF)-1]=1;
                     valid_code[((vflg[i]>>8)&0xFF)-1]=1;
                 }
                 rtk->sol.ns=0;
-                for (i=0;i<MAXSAT;i++) rtk->sol.ns+=valid_code[i];
+                for (unsigned i=0;i<MAXSAT;i++) rtk->sol.ns+=valid_code[i];
             }
         }
         else stat=SOLQ_NONE;
@@ -2401,7 +2461,8 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
             /* find zero-diff residuals for fixed solution */
             if (zdres(0,obs,nu,rs,dts,var,svh,nav,xa,opt,y,e,azel,freq)) {
 
-                /* post-fit residuals for fixed solution (xa includes fixed phase biases, rtk->xa does not) */
+                /* Post-fit residuals for fixed solution (xa includes fixed phase biases, rtk->xa does not) */
+                int vflg[MAXOBS*NFREQ*2+1];
                 nv=ddres(rtk,obs,dt,xa,Pp,sat,y,e,azel,freq,iu,ir,ns,v,NULL,R,vflg);
 
                 /* validation of fixed solution, always returns valid */
@@ -2428,7 +2489,7 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
 
     /* save solution status (fixed or float) */
     if (stat==SOLQ_FIX) {
-        for (i=0;i<3;i++) {
+        for (unsigned i=0;i<3;i++) {
             rtk->sol.rr[i]=rtk->xa[i];
             rtk->sol.qr[i]=(float)rtk->Pa[i+i*rtk->na];
         }
@@ -2437,7 +2498,7 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
         rtk->sol.qr[5]=(float)rtk->Pa[2];
 
         if (rtk->opt.dynamics) { /* velocity and covariance */
-            for (i=3;i<6;i++) {
+            for (unsigned i=3;i<6;i++) {
                 rtk->sol.rr[i]=rtk->xa[i];
                 rtk->sol.qv[i-3]=(float)rtk->Pa[i+i*rtk->na];
     }
@@ -2447,7 +2508,7 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
         }
     }
     else if (stat!=SOLQ_NONE) {  /* float or DGPS solution */
-        for (i=0;i<3;i++) {
+        for (unsigned i=0;i<3;i++) {
             rtk->sol.rr[i]=rtk->x[i];
             rtk->sol.qr[i]=(float)rtk->P[i+i*rtk->nx];
         }
@@ -2456,7 +2517,7 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
         rtk->sol.qr[5]=(float)rtk->P[2];
 
         if (rtk->opt.dynamics) { /* velocity and covariance */
-            for (i=3;i<6;i++) {
+            for (unsigned i=3;i<6;i++) {
                 rtk->sol.rr[i]=rtk->x[i];
                 rtk->sol.qv[i-3]=(float)rtk->P[i+i*rtk->nx];
             }
@@ -2467,13 +2528,13 @@ static int relpos(rtk_t *rtk, const obsd_t *obs, int nu, int nr,
     }
     if (stat!=SOLQ_FIX) rtk->nfix=0;
     trace(3,"sol_rr= ");tracemat(3,rtk->sol.rr,1,6,15,3);
-    /* save phase measurements */
-    for (int i=0;i<n;i++) for (int j=0;j<opt->nf;j++) {
+    // Save phase measurements.
+    for (unsigned i=0;i<n;i++) for (unsigned j=0;j<opt->nf;j++) {
         if (obs[i].L[j]==0.0) continue;
         rtk->ssat[obs[i].sat-1].pt[obs[i].rcv-1][j]=obs[i].time;
         rtk->ssat[obs[i].sat-1].ph[obs[i].rcv-1][j]=obs[i].L[j];
     }
-    for (i=0;i<MAXSAT;i++) for (j=0;j<nf;j++) {
+    for (unsigned i=0;i<MAXSAT;i++) for (unsigned j=0;j<nf;j++) {
         /* Don't lose track of which sats were used to try and resolve the ambiguities */
         /* if (rtk->ssat[i].fix[j]==2&&stat!=SOLQ_FIX) rtk->ssat[i].fix[j]=1; */
         if (rtk->ssat[i].slip[j]&LLI_SLIP) rtk->ssat[i].slipc[j]++;
