@@ -64,6 +64,14 @@ extern "C" {
 #define EXPORT
 #endif
 
+// ssize_t
+#ifdef _MSC_VER
+#include <BaseTsd.h>
+typedef SSIZE_T ssize_t;
+#else
+#include <sys/types.h>
+#endif
+
 #if (__STDC_VERSION__ >= 201710L)
 #define THREADLOCAL _Thread_local
 #elif defined(__GNUC__)
@@ -1462,7 +1470,6 @@ EXPORT void matfprint(const double *A, int n, int m, int p, int q, FILE *fp);
 EXPORT void add_fatal(fatalfunc_t *func);
 
 /* time and string functions -------------------------------------------------*/
-EXPORT void    setstr(char *dst, const char *src, int n);
 EXPORT double  str2num(const char *s, int i, int n);
 EXPORT int     str2time(const char *s, size_t i, size_t n, gtime_t *t);
 EXPORT char    *time2str(gtime_t t, char str[40], int n);
@@ -1478,6 +1485,7 @@ EXPORT double  time2bdt(gtime_t t, int *week);
 
 EXPORT gtime_t timeadd  (gtime_t t, double sec);
 EXPORT double  timediff (gtime_t t1, gtime_t t2);
+
 EXPORT gtime_t gpst2utc (gtime_t t);
 EXPORT gtime_t utc2gpst (gtime_t t);
 EXPORT gtime_t gpst2bdt (gtime_t t);
@@ -1492,6 +1500,34 @@ EXPORT int read_leaps(const char *file);
 EXPORT int adjgpsweek(int week);
 EXPORT uint32_t tickget(void);
 EXPORT void sleepms(int ms);
+
+// Safe string operations -----------------------------------------------------
+EXPORT void rsstrcpy(char *dst, size_t dsize, const char *src);
+EXPORT void rssubstrcpy(char *dst, size_t dsize, const char *src, size_t start);
+EXPORT void rsesubstrcpy(char *dst, size_t dsize, const char *src, size_t start, size_t end);
+EXPORT void rsstrcat(char *dst, size_t dsize, const char *src);
+EXPORT void rssubstrcat(char *dst, size_t dsize, const char *src, size_t start);
+EXPORT void rsesubstrcat(char *dst, size_t dsize, const char *src, size_t start, size_t end);
+EXPORT void rssnprintf(char *str, size_t size, const char *format, ...);
+EXPORT void rscatprintf(char *str, size_t size, const char *format, ...);
+EXPORT void rssetstr(char *dst, size_t dsize, const char *src, size_t start, size_t n);
+EXPORT ssize_t rsstrchr(const char *s, size_t start, int c);
+EXPORT ssize_t rsstrrchr(const char *s, size_t start, int c);
+EXPORT ssize_t rsstrstr(const char *haystack, size_t start, const char *needle);
+
+// General bounds check primitive.
+//
+// The size and index are intended to be in units of elements rather than
+// bytes, and a fault report will also be in these units. This avoid needing
+// to bother with the element size here. E.g. for a byte size array it will be
+// in units of bytes and for a double arrary it will be in units of double
+// elements.
+#define RBOUNDSCHECK(buff, size, index) if ((size_t)index >= (size_t)size) rboundscheckfault(__func__, __LINE__, buff, size, index);
+#ifdef _MSC_VER
+EXPORT __declspec(noreturn) void rboundscheckfault(const char *func, unsigned line, const void *buff, size_t size, size_t index);
+#else
+EXPORT void rboundscheckfault(const char *func, unsigned line, const void *buff, size_t size, size_t index) __attribute__((noreturn));
+#endif
 
 EXPORT int reppath(const char *path, char *rpath, gtime_t time, const char *rov,
                    const char *base);
