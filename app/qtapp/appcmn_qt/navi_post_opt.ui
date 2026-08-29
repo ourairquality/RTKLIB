@@ -1274,6 +1274,33 @@
          </item>
         </widget>
        </item>
+       <item row="22" column="0">
+         <widget class="QLabel" name="lblReferenceSatelliteSelection">
+           <property name="text">
+             <string>Reference Satellite Selection</string>
+           </property>
+           <property name="buddy">
+             <cstring>cBReferenceSatelliteSelection</cstring>
+           </property>
+         </widget>
+       </item>
+       <item row="22" column="1" colspan="2">
+         <widget class="QComboBox" name="cBReferenceSatelliteSelection">
+           <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;RTK reference satellite selection strategy (option: &lt;span style=&quot; font-style:italic;&quot;&gt;pos2-refsat&lt;/span&gt;).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           </property>
+           <item>
+             <property name="text">
+               <string>Highest elevation</string>
+             </property>
+           </item>
+           <item>
+             <property name="text">
+               <string>Minimum variance</string>
+             </property>
+           </item>
+         </widget>
+       </item>
       </layout>
      </widget>
      <widget class="QWidget" name="tabOutput">
@@ -3643,6 +3670,7 @@
   <tabstop>btnFontPanel</tabstop>
   <tabstop>btnFontSolution</tabstop>
   <tabstop>cBPanelStack</tabstop>
+  <tabstop>cBReferenceSatelliteSelection</tabstop>
   <tabstop>cBIntputReferenceObservation</tabstop>
   <tabstop>cbDGPS</tabstop>
   <tabstop>lERnxOptions1</tabstop>

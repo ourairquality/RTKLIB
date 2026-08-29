@@ -133,6 +133,9 @@ OptDialog::OptDialog(QWidget *parent, int opts)
     ui->cBReferencePositionType->setItemData(5, tr("Use the approximate position in RINEX OBS header"), Qt::ToolTipRole);
     ui->cBReferencePositionType->setItemData(6, tr("Use the antenna position included in RTCM messages"), Qt::ToolTipRole);
 
+    ui->cBReferenceSatelliteSelection->setItemData(0, tr("Select the satellite with the highest elevation"), Qt::ToolTipRole);
+    ui->cBReferenceSatelliteSelection->setItemData(1, tr("Select the satellite with the minimum variance"), Qt::ToolTipRole);
+
     // inspired by https://stackoverflow.com/questions/18321779/degrees-minutes-and-seconds-regex
     // and https://stackoverflow.com/questions/3518504/regular-expression-for-matching-latitude-longitude-coordinates
     QString posSign = QRegularExpression::escape(QLocale().positiveSign());
@@ -733,6 +736,11 @@ void OptDialog::updateOptions()
         processingOptions.sbassatsel = ui->sBSbasSatellite->value();
     else if (options == PostOptions)
         processingOptions.sbassatsel = ui->sBSbasSat->value();
+    {
+      int refsat = ui->cBReferenceSatelliteSelection->currentIndex();
+      if (refsat < REFSAT_HIGHELEV || refsat > REFSAT_MINVAR) refsat = REFSAT_HIGHELEV;
+      processingOptions.refsat = refsat;
+    }
 
     processingOptions.eratio[0] = ui->sBMeasurementErrorR1->value();
     processingOptions.eratio[1] = ui->sBMeasurementErrorR2->value();
@@ -1044,6 +1052,11 @@ void OptDialog::updateUi(const prcopt_t &prcopt, const solopt_t &solopt, const f
     /// prcopt.odisp
     /// prcopt.freqopt
     ui->lEPPPOptions->setText(prcopt.pppopt);
+    {
+      int refsat = prcopt.refsat;
+      if (refsat < REFSAT_HIGHELEV || refsat > REFSAT_MINVAR) refsat = REFSAT_HIGHELEV;
+      ui->cBReferenceSatelliteSelection->setCurrentIndex(refsat);
+    }
 
     // solution options
     ui->cBSolutionFormat->setCurrentIndex(solopt.posf);
@@ -1166,6 +1179,11 @@ void OptDialog::save(const QString &file)
         procOpts.sbassatsel = ui->sBSbasSatellite->value();
     else if (options == PostOptions)
         procOpts.sbassatsel = ui->sBSbasSat->value();
+    {
+      int refsat = ui->cBReferenceSatelliteSelection->currentIndex();
+      if (refsat < REFSAT_HIGHELEV || refsat > REFSAT_MINVAR) refsat = REFSAT_HIGHELEV;
+      procOpts.refsat = refsat;
+    }
 
     if (options == NaviOptions) {
         procOpts.rovpos = POSOPT_POS_LLH;
@@ -1347,6 +1365,11 @@ void OptDialog::saveOptions(QSettings &settings)
         settings.setValue("setting/sbassat", ui->sBSbasSatellite->value());
     else if (options == PostOptions)
         settings.setValue("setting/sbassat", ui->sBSbasSat->value());
+    {
+      int refsat = ui->cBReferenceSatelliteSelection->currentIndex();
+      if (refsat < REFSAT_HIGHELEV || refsat > REFSAT_MINVAR) refsat = REFSAT_HIGHELEV;
+      settings.setValue("prcopt/refsat", refsat);
+    }
 
     settings.setValue("setting/rovpostype", ui->cBRoverPositionType->currentIndex());
     settings.setValue("setting/refpostype", ui->cBReferencePositionType->currentIndex());
@@ -1552,6 +1575,12 @@ void OptDialog::loadOptions(QSettings &settings)
         ui->cBRoverPositionType->setCurrentIndex(0);
         ui->cBReferencePositionType->setCurrentIndex(0);
     }
+    {
+      int refsat = settings.value("prcopt/refsat", 0).toInt();
+      if (refsat < REFSAT_HIGHELEV || refsat > REFSAT_MINVAR) refsat = REFSAT_HIGHELEV;
+      ui->cBReferenceSatelliteSelection->setCurrentIndex(refsat);
+    }
+
     ui->cBRoverPositionType->setCurrentIndex(settings.value("setting/rovpostype", 0).toInt());
     ui->cBReferencePositionType->setCurrentIndex(settings.value("setting/refpostype", 0).toInt());
     current_roverPositionType = settings.value("setting/rovpostype", 0).toInt();
@@ -1778,6 +1807,7 @@ void OptDialog::updateEnable()
     ui->cBBaselineConstrain->setEnabled(ui->cBPositionMode->currentIndex() == PMODE_MOVEB);
     ui->sBBaselineLen->setEnabled(ui->cBBaselineConstrain->isChecked() && ui->cBPositionMode->currentIndex() == PMODE_MOVEB);
     ui->sBBaselineSig->setEnabled(ui->cBBaselineConstrain->isChecked() && ui->cBPositionMode->currentIndex() == PMODE_MOVEB);
+    ui->cBReferenceSatelliteSelection->setEnabled(rel);
     ui->cBRoverPositionType->setEnabled(ui->cBPositionMode->currentIndex() == PMODE_FIXED || ui->cBPositionMode->currentIndex() == PMODE_PPP_FIXED);
     setComboBoxItemEnabled(ui->cBRoverPositionType, 6, options == NaviOptions);
     ui->lERoverPosition1->setEnabled(ui->cBRoverPositionType->isEnabled() && ui->cBRoverPositionType->currentIndex() <= 2);

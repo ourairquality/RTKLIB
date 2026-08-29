@@ -63,6 +63,7 @@ static char snrmask_[MAXFREQ][1024];
 #define POSOPT  "0:llh,1:xyz,2:single,3:posfile,4:rinexhead,5:rtcm"
 #define TIDEOPT "0:off,1:solid,2:otl,3:solid+otl,4:spole,5:solid+spole,6:otl+spole,7:solid+otl+spole"
 #define PHWOPT  "0:off,1:on,2:precise"
+#define REFSATOPT "0:highelev,1:minvar"
 
 EXPORT opt_t sysopts[]={
     {"pos1-posmode",    3,  (void *)&prcopt_.mode,       MODOPT },
@@ -123,6 +124,7 @@ EXPORT opt_t sysopts[]={
     {"pos2-niter",      0,  (void *)&prcopt_.niter,      ""     },
     {"pos2-baselen",    1,  (void *)&prcopt_.baseline[0],"m"    },
     {"pos2-basesig",    1,  (void *)&prcopt_.baseline[1],"m"    },
+    {"pos2-refsat",     3,  (void *)&prcopt_.refsat,   REFSATOPT},
     
     {"out-solformat",   3,  (void *)&solopt_.posf,       SOLOPT },
     {"out-outhead",     3,  (void *)&solopt_.outhead,    SWTOPT },

@@ -534,6 +534,10 @@ typedef SSIZE_T ssize_t;
 #define GEOID_GSI2000_M15 4             /* geoid model: GSI geoid 2000 1.0x1.5" */
 #define GEOID_RAF09       5             /* geoid model: IGN RAF09 for France 1.5"x2" */
 
+// Reference satellite options.
+#define REFSAT_HIGHELEV 0     // Highest elevation.
+#define REFSAT_MINVAR 1       // Minimum variance.
+
 #define COMMENTH    "%"                 /* comment line indicator for solution */
 #define MSG_DISCONN "$_DISCONNECT\r\n"  /* disconnect message */
 
@@ -1089,6 +1093,7 @@ typedef struct {        /* processing options type */
     int intpref;        /* interpolate reference obs (for post mission) */
     int sbascorr;       /* SBAS correction options */
     int sbassatsel;     /* SBAS satellite selection (0:all) */
+    int refsat;         // RTK reference satellite selection.
     int rovpos;         /* rover position for fixed mode */
     int refpos;         /* base position for relative mode */
                         /* (0:pos in prcopt,  1:average of single pos, */

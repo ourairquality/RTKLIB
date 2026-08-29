@@ -1258,7 +1258,6 @@ static int ddres(rtk_t *rtk, const obsd_t *obs, double dt, const double *x,
     prcopt_t *opt=&rtk->opt;
     double bl,dr[3],posu[3],posr[3],didxi=0.0,didxj=0.0,*im;
     double *tropr,*tropu,*dtdxr,*dtdxu,*Ri,*Rj,freqi,freqj,*Hi=NULL,df;
-    double refvar,minvar;
     int i,j,k,m,f,nv=0,nb[NFREQ*NSYS*2+2]={0},b=0,sysi,sysj,nf=NF(opt);
     int frq,code;
 
@@ -1296,44 +1295,57 @@ static int ddres(rtk_t *rtk, const obsd_t *obs, double dt, const double *x,
         for (f=opt->mode>PMODE_DGPS?0:nf;f<nf*2;f++) {
             frq=f%nf;code=f<nf?0:1;
 
-            /* first choose minimum variance satellite without a slip */
-            minvar=0.0;
-            for (i=-1,j=0;j<ns;j++) {
-                sysj=rtk->ssat[sat[j]-1].sys;
-
-                if (!test_sys(sysj,m) || sysj==SYS_SBS) continue;
-                if (!validobs(iu[j],ir[j],f,nf,y)) continue;
-                if (rtk->ssat[sat[j]-1].slip[frq]&LLI_SLIP) continue;
-                if (rtk->ssat[sat[j]-1].lock[frq]<0) continue;
-
-                refvar=varerr(sat[j],sysj,azel[1+iu[j]*2],
-                              rtk->ssat[sat[j]-1].snr_rover[frq],
-                              rtk->ssat[sat[j]-1].snr_base[frq],
-                              bl,dt,f,opt,&obs[iu[j]]);
-                if (i<0||refvar<minvar) {
-                    i=j;
-                    minvar=refvar;
+            int i = -1;
+            switch (opt->refsat) {
+              case REFSAT_HIGHELEV:
+                // Find reference satellite with highest elevation, set to i.
+                for (unsigned j = 0; j < ns; j++) {
+                  sysi = rtk->ssat[sat[j] - 1].sys;
+                  if (!test_sys(sysi, m) || sysi == SYS_SBS) continue;
+                  if (!validobs(iu[j], ir[j], f, nf, y)) continue;
+                  // Skip sat with slip unless no other valid sat.
+                  if (i >= 0 && rtk->ssat[sat[j]-1].slip[frq] & LLI_SLIP) continue;
+                  if (i < 0 || azel[1 + iu[j] * 2] >= azel[1 + iu[i] * 2]) i = j;
                 }
-            }
-
-            /* fall back to a slipped satellite only if no clean reference exists */
-            if (i<0) {
-                minvar=0.0;
-                for (j=0;j<ns;j++) {
-                    sysj=rtk->ssat[sat[j]-1].sys;
-
-                    if (!test_sys(sysj,m)||sysj==SYS_SBS) continue;
-                    if (!validobs(iu[j],ir[j],f,nf,y)) continue;
-            
-                    refvar=varerr(sat[j],sysj,azel[1+iu[j]*2],
-                                  rtk->ssat[sat[j]-1].snr_rover[frq],
-                                  rtk->ssat[sat[j]-1].snr_base[frq],
-                                  bl,dt,f,opt,&obs[iu[j]]);
-                    if (i<0||refvar<minvar) {
-                        i=j;
-                        minvar=refvar;
+                break;
+              case REFSAT_MINVAR:
+                {
+                  // First choose minimum variance satellite without a slip.
+                  double minvar = 0.0;
+                  for (unsigned j = 0; j < ns; j++) {
+                    sysj = rtk->ssat[sat[j] - 1].sys;
+                    if (!test_sys(sysj, m) || sysj == SYS_SBS) continue;
+                    if (!validobs(iu[j], ir[j], f, nf, y)) continue;
+                    if (rtk->ssat[sat[j] - 1].slip[frq] & LLI_SLIP) continue;
+                    if (rtk->ssat[sat[j] - 1].lock[frq] < 0) continue;
+                    double refvar=varerr(sat[j], sysj, azel[1 + iu[j] * 2],
+                                         rtk->ssat[sat[j] - 1].snr_rover[frq],
+                                         rtk->ssat[sat[j] - 1].snr_base[frq],
+                                         bl, dt, f, opt, &obs[iu[j]]);
+                    if (i < 0 || refvar < minvar) {
+                      i = j;
+                      minvar = refvar;
                     }
+                  }
+                  // Fall back to a slipped satellite only if no clean reference exists.
+                  if (i < 0) {
+                    minvar = 0.0;
+                    for (unsigned j = 0; j < ns; j++) {
+                      sysj=rtk->ssat[sat[j] - 1].sys;
+                      if (!test_sys(sysj, m) || sysj == SYS_SBS) continue;
+                      if (!validobs(iu[j], ir[j], f, nf, y)) continue;
+                      double refvar=varerr(sat[j], sysj, azel[1 + iu[j] * 2],
+                                           rtk->ssat[sat[j] - 1].snr_rover[frq],
+                                           rtk->ssat[sat[j] - 1].snr_base[frq],
+                                           bl, dt, f, opt, &obs[iu[j]]);
+                      if (i < 0 || refvar < minvar) {
+                        i = j;
+                        minvar = refvar;
+                      }
+                    }
+                  }
                 }
+                break;
             }
             if (i<0) continue;
 
