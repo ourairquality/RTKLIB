@@ -20,9 +20,8 @@
 
 #define SQR(x)      ((x)*(x))
 #define MIN(x,y)    ((x)<=(y)?(x):(y))
-#define MAX(x,y)    ((x)>=(y)?(x):(y))
 #define VAR_NOTEC   SQR(30.0)   /* variance of no tec */
-#define VAR_SSR_VTEC SQR(10.0) /* minimum vertical L1 variance (m^2) */
+#define VAR_SSR_VTEC SQR(3.0)   // Variance of SSR VTEC in TECU^2.
 #define MIN_EL      0.0         /* min elevation angle (rad) */
 #define MIN_HGT     -1000.0     /* min user height (m) */
 
@@ -383,7 +382,6 @@ static int interptec(const tec_t *tec, int k, const double *posp, double *value,
 static int iondelay(gtime_t time, const tec_t *tec, const double *pos,
                     const double *azel, int opt, double *delay, double *var)
 {
-    const double fact=TECK/SQR(FREQL1); /* tecu->L1 iono (m) */
     double fs,posp[3]={0},vtec,rms,hion,rp;
     int i;
     
@@ -412,8 +410,9 @@ static int iondelay(gtime_t time, const tec_t *tec, const double *pos,
         /* interpolate tec grid data */
         if (!interptec(tec,i,posp,&vtec,&rms)) return 0;
         
+        const double fact = TECK / SQR(FREQL1); // tecu->L1 iono (m).
         *delay+=fact*fs*vtec;
-        *var+=SQR(fact*fs*rms);
+        *var += SQR(fact * fs * rms);
     }
     trace(4,"iondelay: delay=%7.2f std=%6.2f\n",*delay,sqrt(*var));
     
@@ -500,10 +499,7 @@ int iontec(gtime_t time, const nav_t *nav, const double *pos,
 int ionvtec(gtime_t time, const nav_t *nav, const double *pos,
                    const double *azel, double freq, double *delay, double *var)
 {
-    const double re=6370.0; /* IGS SSR spherical Earth radius (km) */
-    double pppos[2],fs,stec,P[17][17],cosl[17],sinl[17];
-    double sinp,cosp,vtec,r[3],spos[3],tod,lon,maxfs=0.0,fact,anm,bnm;
-    unsigned i,j,k,nmax,mmax;
+    const double re = 6370.0; // IGS SSR Spherical earths radius (km).
     char tstr[40];
 
     trace(4,"ionvtec: time=%s pos=%.3f %.3f azel=%.3f %.3f\n",
@@ -511,76 +507,77 @@ int ionvtec(gtime_t time, const nav_t *nav, const double *pos,
 
     *delay=*var=0.0;
 
-    if (nav->vtec.nlay==0||nav->vtec.nlay>4) {
+    if (nav->vtec.nlay == 0 || nav->vtec.nlay > 4) {
         trace(2,"ionvtec: no vtec data\n");
         return 0;
     }
-    if (pos[2]<MIN_HGT||azel[1]<=0.0||!isfinite(freq)||freq<=0.0) return 0;
-    /* 0 means unknown; the saturated QI gives only a lower bound. */
-    if (!isfinite(nav->vtec.qi)||nav->vtec.qi<0.0||nav->vtec.qi>=25.55) return 0;
-    pos2ecef(pos,r);
-    spos[0]=atan2(r[2],sqrt(SQR(r[0])+SQR(r[1])));
-    spos[1]=pos[1];
-    spos[2]=norm(r,3)-re*1000.0;
-    /* Retain geodetic az/el: local vertical differs by at most ~0.2 deg.
-     * An exact spherical line of sight would require changing the caller. */
-    tod=fmod(time2gpst(time,NULL),86400.0); /* SSR time is GPST, not UTC */
-    stec=0.0;
-    for (i=0;i<nav->vtec.nlay;i++) {
-        /* ionospheric pierce point position */
-        if (nav->vtec.hgt[i]*1000.0<=spos[2]) return 0;
-        fs=ionppp(spos,azel,re,nav->vtec.hgt[i],pppos);
-        if (!isfinite(fs)) return 0;
-        maxfs=MAX(maxfs,fs);
-        lon=fmod(pppos[1]+(tod-50400.0)*PI/43200.0,2.0*PI);
+    if (pos[2] < MIN_HGT || azel[1] <= 0.0) return 0;
 
-        nmax=nav->vtec.nmax[i];
-        mmax=nav->vtec.mmax[i];
-        if (nmax==0||nmax>16||mmax==0||mmax>nmax) return 0;
-        sinp=sin(pppos[0]);
-        cosp=cos(pppos[0]);
+    // Convert the station position to the spherical earth model.
+    double r[3]; // ecef
+    pos2ecef(pos, r);
+    double spos[3], r2 = SQR(r[0]) + SQR(r[1]);
+    spos[0] = r2 > 1E-12 ? atan(r[2] / sqrt(r2)) : (r[2] > 0.0 ? PI / 2.0 : -PI / 2.0);
+    spos[1] = r2 > 1E-12 ? atan2(r[1], r[0]) : 0.0;
+    spos[2] = sqrt(r2 + SQR(r[2])) - re * 1000;
 
-        /* Fully normalized associated Legendre polynomials. Compute each
-         * degree after the lower degrees used by its recurrence. */
-        P[0][0]=1.0;
-        P[1][0]=sqrt(3.0)*sinp;
-        P[1][1]=sqrt(3.0)*cosp;
-        for (j=2;j<=nmax;j++) {
-            for (k=0;k<j-1;k++) {
-                anm=sqrt((2*j+1)*(2*j-1)/((double)(j-k)*(j+k)));
-                bnm=sqrt((2*j+1)*(j+k-1)*(j-k-1)/
-                         ((double)(j-k)*(j+k)*(2*j-3)));
-                P[j][k]=anm*sinp*P[j-1][k]-bnm*P[j-2][k];
+    double tow = time2gpst(time, NULL), tod = fmod(tow, 86400);
+    double vtec = 0.0, vartec = 0.0;
+    for (unsigned i = 0; i < nav->vtec.nlay; i++) {
+        // Ionospheric pierce point position.
+        double pppos[3];
+        double fs = ionppp(spos, azel, re, nav->vtec.hgt[i], pppos);
+
+        // Mean sun fixed longitude pierce point phase shifted to the local
+        // time of maximum TEC, 14:00, and modulo 2 * PI.
+        double pplon = fmod(pppos[1] + (tod - 50400) * PI / 43200, 2 * PI);
+        unsigned nmax = nav->vtec.nmax[i];
+        unsigned mmax = nav->vtec.mmax[i];
+
+        // Fully normalized associated Legendre polynomials.
+        double sinp = sin(pppos[0]), cosp = cos(pppos[0]);
+        double P[17][17];
+        P[0][0] = 1.0;
+        P[1][0] = sqrt(3.0) * sinp;
+        P[1][1] = sqrt(3.0) * cosp;
+        for (unsigned n = 2; n <= nmax; n++) {
+            for (unsigned m = 0; m < n - 1; m++) {
+              double anm = sqrt((2 * n + 1) * (2 * n - 1) / ((double)(n - m) * (n + m)));
+              double bnm = sqrt((2 * n + 1) * (n + m - 1) * (n - m - 1) /
+                                ((double)(n - m) * (n + m) * (2 * n - 3)));
+              P[n][m] = anm * sinp * P[n - 1][m] - bnm * P[n - 2][m];
             }
-            P[j][j-1]=sqrt(2*j+1)*sinp*P[j-1][j-1];
-            P[j][j]=sqrt((2*j+1)/(2.0*j))*cosp*P[j-1][j-1];
+            P[n][n - 1] = sqrt(2 * n + 1) * sinp * P[n - 1][n - 1];
+            P[n][n] = cosp * sqrt((2 * n + 1) / (2.0 * n)) * P[n - 1][n - 1];
         }
-        /* cosine and sine of longitude multiples */
-        cosl[0]=1.0; sinl[0]=0.0;
-        for (j=1;j<=mmax;j++) {
-            cosl[j]=cos(j*lon);
-            sinl[j]=sin(j*lon);
+
+        // Cosine and sine of longitude multiples.
+        double cosl[17], sinl[17];
+        cosl[0] = 1.0; sinl[0] = 0.0;
+        for (unsigned m = 1; m <= mmax; m++) {
+            cosl[m] = cos(m * pplon);
+            sinl[m] = sin(m * pplon);
         }
-        /* Evaluate vertical TEC for this layer, then accumulate slant TEC. */
-        vtec=0.0;
-        for (j=0;j<=nmax;j++) {
-            vtec+=nav->vtec.cosC[i][j][0]*P[j][0];
-            for (k=1;k<=MIN(j,mmax);k++) {
-                vtec+=(nav->vtec.cosC[i][j][k]*cosl[k]+
-                       nav->vtec.sinC[i][j][k]*sinl[k])*P[j][k];
+        // Evaluate spherical harmonic expansion (TECU).
+        double x = 0.0;
+        for (unsigned n = 0; n <= nmax; n++) {
+            x += nav->vtec.cosC[i][n][0] * P[n][0];
+            for (unsigned m = 1; m <= MIN(n, mmax); m++) {
+                x += (nav->vtec.cosC[i][n][m] * cosl[m] +
+                      nav->vtec.sinC[i][n][m] * sinl[m]) * P[n][m];
             }
         }
-        stec+=MAX(vtec,0.0)*fs;
+        // Guard against a negative vtec, per layer.
+        if (x < 0) x = 0;
+        // Mapping function.
+        vtec += fs * x;
+        vartec += SQR(fs * nav->vtec.qi);
+        vartec += SQR(fs) * VAR_SSR_VTEC; // Additional fixed variance for now.
     }
-    fact=TECK/SQR(freq);
-    *delay=fact*stec;
-    /* QI describes the whole model, not independent errors for each layer.
-     * Use the largest shell mapping once. The spec does not define QI as
-     * sigma; retain a conservative 10 m L1 vertical uncertainty floor.
-     * Unknown QI uses that floor. Saturated QI is rejected above. */
-    *var=SQR(maxfs)*(VAR_SSR_VTEC*SQR(SQR(FREQL1/freq))+
-                     SQR(fact*nav->vtec.qi));
-    trace(4,"ionvtec: pppos=%.3f %.3f stec=%.1f delay=%.3f var=%.2f, freq=%.1f\n",
-          pppos[0]*R2D,pppos[1]*R2D,stec,*delay,*var,freq);
+    // Convert TECU to metres at the signal frequency.
+    const double fact = TECK / SQR(freq);
+    *delay = fact * vtec;
+    *var = SQR(fact) * vartec;
+    trace(4,"ionvtec: vtec=%.1f delay=%.3f var=%.2f, freq=%.1f\n", vtec, *delay, *var, freq);
     return 1;
 }

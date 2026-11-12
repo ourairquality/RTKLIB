@@ -699,21 +699,21 @@ static void udiono_ppp(rtk_t *rtk, const obsd_t *obs, int n, const nav_t *nav)
             freq2=sat2freq(sat,obs[i].code[f2],nav);
             if (freq1==0.0) continue;
             if (obs[i].P[0]==0.0||obs[i].P[f2]==0.0||freq2==0.0||
-                    testsnr(0,f2,azel[1],obs[i].SNR[f2],&rtk->opt.snrmask)) {
-                continue;
+                testsnr(0,f2,azel[1],obs[i].SNR[f2],&rtk->opt.snrmask)) {
+              continue;
             }
             /* use pseudorange difference adjusted by freq for initial estimate */
             int sys=satsys(sat,NULL);
             double P0_corr=obs[i].P[0];
             double Pf_corr=obs[i].P[f2];
             if (rtk->opt.sateph==EPHOPT_SSRAPC||rtk->opt.sateph==EPHOPT_SSRCOM) {
-                /* apply SSR correction */
-                P0_corr-=nav->ssr[obs[i].sat-1].cbias[obs[i].code[0]-1];
-                Pf_corr-=nav->ssr[obs[i].sat-1].cbias[obs[i].code[f2]-1];
+              /* apply SSR correction */
+              P0_corr-=nav->ssr[obs[i].sat-1].cbias[obs[i].code[0]-1];
+              Pf_corr-=nav->ssr[obs[i].sat-1].cbias[obs[i].code[f2]-1];
             }
             else {   /* apply code bias corrections from file */
-                P0_corr-=code2bias(nav,sys,sat,obs[i].code[0],1);
-                Pf_corr-=code2bias(nav,sys,sat,obs[i].code[f2],1);
+              P0_corr-=code2bias(nav,sys,sat,obs[i].code[0],1);
+              Pf_corr-=code2bias(nav,sys,sat,obs[i].code[f2],1);
             }
             ion=(P0_corr-Pf_corr)/(SQR(FREQL1/freq1)-SQR(FREQL1/freq2));
             trace(3,"P1=%.3f P2=%.3f frq1=%.1f frq2=%.1f\n",obs[i].P[0],obs[i].P[f2],freq1,freq2);
